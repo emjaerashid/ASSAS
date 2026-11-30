@@ -1413,8 +1413,8 @@ input[type='checkbox'] {
   /* The campus backdrop spans the whole page so the header and footer can
      float over it transparently. */
   background:
-    radial-gradient(ellipse at 75% 20%, rgba(173, 42, 38, 0.45), transparent 60%),
-    linear-gradient(115deg, rgba(38, 20, 36, 0.95) 0%, rgba(92, 20, 22, 0.9) 55%, rgba(116, 26, 26, 0.88) 100%),
+    radial-gradient(ellipse at 75% 20%, rgba(173, 42, 38, 0.35), transparent 60%),
+    linear-gradient(115deg, rgba(38, 20, 36, 0.85) 0%, rgba(92, 20, 22, 0.8) 55%, rgba(116, 26, 26, 0.78) 100%),
     url('/CityU_bg.jpg') center / cover no-repeat;
   background-color: var(--red-deep);
 }

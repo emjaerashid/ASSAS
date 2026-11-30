@@ -94,6 +94,8 @@ fi
 cd "$BACKEND"
 step "Applying database migrations"
 "$VENV/bin/python" manage.py migrate --noinput
+step "Shrinking large student photos"
+"$VENV/bin/python" manage.py shrink_photos | tail -1
 step "Collecting static files"
 "$VENV/bin/python" manage.py collectstatic --noinput | tail -1
 step "Running Django's deployment checks"

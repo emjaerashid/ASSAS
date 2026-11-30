@@ -119,6 +119,16 @@ class Student(models.Model):
     def __str__(self):
         return f"{self.user.student_id} - {self.user.full_name}"
 
+    def save(self, *args, **kwargs):
+        # A freshly uploaded photo (not yet written to storage) is shrunk
+        # first, so avatars don't download a full-size phone photo.
+        if self.photo and not self.photo._committed:
+            from core.images import shrink_photo
+            shrunk = shrink_photo(self.photo.file)
+            if shrunk is not None:
+                self.photo.save(shrunk.name, shrunk, save=False)
+        super().save(*args, **kwargs)
+
     @property
     def effective_credit_cap(self):
         if self.status == 'probation':

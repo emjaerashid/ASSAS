@@ -870,6 +870,61 @@ class StudentTimetablesCurrentSemesterTests(TestCase):
         self.assertEqual(_current_semester_code(date(2026, 12, 31)), '202609')
 
 
+class StudentPhotoShrinkTests(TestCase):
+    """Uploaded photos are re-encoded as small JPEGs so avatars load fast."""
+
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        self.media = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media)
+        self.override.enable()
+        self.programme = make_programme('BCS')
+
+    def tearDown(self):
+        import shutil
+        self.override.disable()
+        shutil.rmtree(self.media, ignore_errors=True)
+
+    def upload(self, name='big.png', size=(1600, 1200), mode='RGBA', fmt='PNG'):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        buf = BytesIO()
+        Image.new(mode, size, (200, 30, 30, 255) if mode == 'RGBA' else (200, 30, 30)).save(buf, fmt)
+        return SimpleUploadedFile(name, buf.getvalue())
+
+    def test_large_upload_is_shrunk_to_jpeg(self):
+        from PIL import Image
+        student = make_student('S950', self.programme, photo=self.upload())
+        self.assertTrue(student.photo.name.endswith('.jpg'))
+        with Image.open(student.photo.path) as img:
+            self.assertEqual(img.format, 'JPEG')
+            self.assertEqual(max(img.size), 400)
+
+    def test_small_jpeg_is_kept_as_is(self):
+        upload = self.upload('small.jpg', size=(200, 200), mode='RGB', fmt='JPEG')
+        original = upload.read()
+        upload.seek(0)
+        student = make_student('S951', self.programme, photo=upload)
+        with open(student.photo.path, 'rb') as f:
+            self.assertEqual(f.read(), original)
+
+    def test_shrink_photos_command_shrinks_existing_photo(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.files.storage import default_storage
+        stored = default_storage.save('student_photos/old.png', self.upload())
+        student = make_student('S952', self.programme)
+        Student.objects.filter(pk=student.pk).update(photo=stored)
+
+        call_command('shrink_photos', stdout=StringIO())
+        student.refresh_from_db()
+        self.assertTrue(student.photo.name.endswith('.jpg'))
+        self.assertFalse(default_storage.exists(stored))
+        self.assertLess(student.photo.size, 100_000)
+
+
 class SeedDataCommandTests(TestCase):
     """Guards against seed_data drifting from the schema again."""
 

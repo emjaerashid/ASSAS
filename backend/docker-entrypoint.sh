@@ -6,6 +6,7 @@ set -e
 mkdir -p "$(dirname "${DJANGO_DB_PATH:-/data/db.sqlite3}")" "${DJANGO_MEDIA_ROOT:-/data/media}"
 
 python manage.py migrate --noinput
+python manage.py shrink_photos
 python manage.py check --deploy --fail-level ERROR
 
 # Hosts without a persistent disk or shell (e.g. Render's free tier) start

@@ -799,6 +799,38 @@ class SubjectHomeProgrammeTests(TestCase):
         self.assertEqual(self.codes('BENX'), {'BCSSE'})
 
 
+class StudentTimetablesCurrentSemesterTests(TestCase):
+    """Students only see their programme's master timetable for the current semester."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.programme = make_programme('BCSSE')
+        other = make_programme('BIT')
+        self.student = make_student('S700', self.programme)
+        self.client = APIClient()
+        self.client.force_login(self.student.user)
+        for title, semester, programme in [
+            ('Now', '202609', self.programme), ('Earlier', '202605', self.programme),
+            ('Next', '202701', self.programme), ('Other programme', '202609', other),
+        ]:
+            Timetable.objects.create(title=title, semester=semester).programmes.add(programme)
+
+    def test_only_current_semester_timetable_is_listed(self):
+        from datetime import date
+        from unittest import mock
+        with mock.patch('core.views.timezone.localdate', return_value=date(2026, 11, 30)):
+            res = self.client.get('/api/student/timetables/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([t['title'] for t in res.json()], ['Now'])
+
+    def test_current_semester_code_buckets_by_month(self):
+        from datetime import date
+        from core.views import _current_semester_code
+        self.assertEqual(_current_semester_code(date(2026, 4, 30)), '202601')
+        self.assertEqual(_current_semester_code(date(2026, 5, 1)), '202605')
+        self.assertEqual(_current_semester_code(date(2026, 12, 31)), '202609')
+
+
 class SeedDataCommandTests(TestCase):
     """Guards against seed_data drifting from the schema again."""
 

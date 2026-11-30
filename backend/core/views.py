@@ -47,6 +47,14 @@ def _semester_bounds(code):
     return date(year, start_month, 1), date(year, end_month, end_day)
 
 
+def _current_semester_code(today=None):
+    """The semester today falls in: Jan-Apr -> <year>01, May-Aug -> 05, Sep-Dec -> 09."""
+    today = today or timezone.localdate()
+    for month_code, (start_month, end_month, _) in SEMESTER_BOUNDS_BY_MONTH.items():
+        if start_month <= today.month <= end_month:
+            return f'{today.year}{month_code}'
+
+
 class IsAdmin(permissions.BasePermission):
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.role == 'admin'
@@ -1229,8 +1237,11 @@ def student_withdraw_add_drop_request(request, pk):
 @api_view(['GET'])
 @permission_classes([IsStudent])
 def student_timetables(request):
+    """Master timetables for the student's programme, current semester only."""
     student = request.user.student_profile
-    timetables = Timetable.objects.filter(programmes=student.programme).select_related('uploaded_by').prefetch_related('programmes')
+    timetables = Timetable.objects.filter(
+        programmes=student.programme, semester=_current_semester_code(),
+    ).select_related('uploaded_by').prefetch_related('programmes')
     return Response(TimetableSerializer(timetables, many=True).data)
 
 

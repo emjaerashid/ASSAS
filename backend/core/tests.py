@@ -736,6 +736,69 @@ class AdminStudentEditPasswordTests(TestCase):
         self.assertTrue(self.user.check_password('IC901'))
 
 
+class SubjectHomeProgrammeTests(TestCase):
+    """A subject always belongs to the programme its code prefix names (BIT1013 -> BIT)."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.client = APIClient()
+        self.client.force_login(make_user('ADM2', role='admin', is_staff=True))
+        self.bcsse = make_programme('BCSSE')
+        self.bit = make_programme('BIT')
+
+    def codes(self, subject_code):
+        return set(Subject.objects.get(subject_code=subject_code).programmes.values_list('programme_code', flat=True))
+
+    def test_home_programme_code_is_leading_letters(self):
+        self.assertEqual(Subject(subject_code='bit1013').home_programme_code, 'BIT')
+        self.assertEqual(Subject(subject_code='1013').home_programme_code, '')
+
+    def test_create_adds_home_programme_alongside_chosen_one(self):
+        res = self.client.post('/api/admin/subjects/', {
+            'subject_code': 'BIT1013', 'subject_name': 'Discrete Maths', 'credit_hours': 3,
+            'semester': 1, 'programme_codes': ['BCSSE'],
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.codes('BIT1013'), {'BCSSE', 'BIT'})
+
+    def test_create_without_programmes_allowed_when_prefix_names_one(self):
+        res = self.client.post('/api/admin/subjects/', {
+            'subject_code': 'BIT1023', 'subject_name': 'Architecture', 'semester': 2, 'programme_codes': [],
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.codes('BIT1023'), {'BIT'})
+
+    def test_create_without_programmes_rejected_when_prefix_names_none(self):
+        res = self.client.post('/api/admin/subjects/', {
+            'subject_code': 'MPU3113', 'subject_name': 'Hubungan Etnik', 'semester': 2, 'programme_codes': [],
+        }, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_edit_cannot_remove_home_programme(self):
+        make_subject('BIT2013', 4, programmes=[self.bcsse, self.bit])
+        res = self.client.put('/api/admin/subjects/BIT2013/', {'programme_codes': ['BCSSE']}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.codes('BIT2013'), {'BCSSE', 'BIT'})
+
+    def test_unrelated_prefix_is_not_linked(self):
+        res = self.client.post('/api/admin/subjects/', {
+            'subject_code': 'BCS1013', 'subject_name': 'Intro CS', 'semester': 1, 'programme_codes': ['BCSSE'],
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.codes('BCS1013'), {'BCSSE'})
+
+    def test_new_programme_picks_up_existing_prefixed_subjects(self):
+        make_subject('BEN1013', 1, programmes=[self.bcsse])
+        make_subject('BENX', 1, programmes=[self.bcsse])
+        Faculty.objects.create(faculty_code='FIT', faculty_name='FIT')
+        res = self.client.post('/api/admin/programmes/create/', {
+            'programme_code': 'BEN', 'programme_name': 'English', 'faculty_code': 'FIT',
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(self.codes('BEN1013'), {'BCSSE', 'BEN'})
+        self.assertEqual(self.codes('BENX'), {'BCSSE'})
+
+
 class SeedDataCommandTests(TestCase):
     """Guards against seed_data drifting from the schema again."""
 
@@ -754,6 +817,11 @@ class SeedDataCommandTests(TestCase):
         for enrolment in Enrolment.objects.all():
             enrolment.full_clean()
         self.assertTrue(User.objects.get(student_id='ADMIN001').check_password('ADMIN001'))
+        bit_subjects = Subject.objects.filter(subject_code__startswith='BIT')
+        self.assertTrue(bit_subjects.exists())
+        for subject in bit_subjects:
+            self.assertTrue(subject.programmes.filter(programme_code='BIT').exists(), subject.subject_code)
+            self.assertTrue(subject.programmes.filter(programme_code='BCSSE').exists(), subject.subject_code)
         nuru = Student.objects.get(user__student_id='202209020002')
         self.assertGreater(nuru.total_credits_earned, 0)
         self.assertGreater(nuru.cgpa, 0)

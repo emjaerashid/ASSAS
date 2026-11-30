@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.validators import RegexValidator
@@ -79,6 +80,15 @@ class Programme(models.Model):
 
     def __str__(self):
         return f"{self.programme_code} - {self.programme_name}"
+
+    def link_prefixed_subjects(self):
+        """Attach every subject whose code prefix names this programme (BIT1013 -> BIT)."""
+        prefixed = [
+            s for s in Subject.objects.filter(subject_code__istartswith=self.programme_code)
+            if s.home_programme_code == self.programme_code.upper()
+        ]
+        self.subjects.add(*prefixed)
+        return prefixed
 
 
 class Student(models.Model):
@@ -164,6 +174,10 @@ class Student(models.Model):
         return self.cgpa
 
 
+# Leading letters of a subject code: BIT1013 -> BIT, BCS2013 -> BCS.
+SUBJECT_PREFIX = re.compile(r'^[A-Za-z]+')
+
+
 class Subject(models.Model):
     # Many-to-many because a subject (esp. shared faculty-wide courses, e.g.
     # the "BIT"-prefixed ones) can legitimately belong to more than one
@@ -179,6 +193,30 @@ class Subject(models.Model):
 
     def __str__(self):
         return f"{self.subject_code} - {self.subject_name}"
+
+    @property
+    def home_programme_code(self):
+        """The programme a subject's code prefix names, e.g. BIT1013 -> 'BIT'."""
+        match = SUBJECT_PREFIX.match(self.subject_code or '')
+        return match.group(0).upper() if match else ''
+
+    def home_programme(self):
+        if not self.home_programme_code:
+            return None
+        return Programme.objects.filter(programme_code__iexact=self.home_programme_code).first()
+
+    def link_home_programme(self):
+        """Make sure the subject is listed under the programme its code prefix names.
+
+        A BIT-prefixed subject taught in BCSSE still belongs to the Bachelor
+        of Information Technology (BIT), so it must show up in that
+        programme's catalogue too. Prefixes with no matching programme
+        (e.g. MPU, BEN) are left alone.
+        """
+        home = self.home_programme()
+        if home is not None:
+            self.programmes.add(home)
+        return home
 
 
 class Prerequisite(models.Model):

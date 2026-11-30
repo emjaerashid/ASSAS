@@ -947,6 +947,8 @@ def create_programme(request):
         probation_credit_cap=data.get('probation_credit_cap', 12),
         total_semesters=data.get('total_semesters', 9),
     )
+    # Existing subjects whose code prefix names this programme join its catalogue.
+    programme.link_prefixed_subjects()
     return Response(ProgrammeSerializer(programme).data, status=status.HTTP_201_CREATED)
 
 
@@ -1004,7 +1006,9 @@ def subject_create(request):
     if Subject.objects.filter(subject_code=request.data.get('subject_code')).exists():
         return Response({'error': 'Subject code already exists.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if not request.data.get('programme_codes'):
+    if not request.data.get('programme_codes') and not Subject(
+        subject_code=request.data.get('subject_code') or '',
+    ).home_programme():
         return Response({'error': 'At least one programme must be selected.'}, status=status.HTTP_400_BAD_REQUEST)
 
     serializer = SubjectSerializer(data=request.data)
@@ -1026,7 +1030,7 @@ def subject_detail(request, subject_code):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     data = {k: v for k, v in request.data.items() if k != 'subject_code'}
-    if 'programme_codes' in data and not data.get('programme_codes'):
+    if 'programme_codes' in data and not data.get('programme_codes') and not subject.home_programme():
         return Response({'error': 'At least one programme must be selected.'}, status=status.HTTP_400_BAD_REQUEST)
 
     serializer = SubjectSerializer(subject, data=data, partial=True)

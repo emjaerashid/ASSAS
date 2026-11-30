@@ -85,6 +85,8 @@ class SubjectSerializer(serializers.ModelSerializer):
 
     def _set_programmes(self, subject, codes):
         subject.programmes.set(Programme.objects.filter(programme_code__in=codes))
+        # A subject always stays in the programme its code prefix names.
+        subject.link_home_programme()
 
     def _set_prerequisites(self, subject, codes):
         subject.prerequisites.all().delete()

@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import { useFeedback } from '../../context/FeedbackContext';
 
+// A subject always belongs to the programme its code prefix names
+// (BIT1013 -> BIT), mirroring Subject.link_home_programme on the backend.
+const homeProgrammeCode = (subjectCode, programmes) => {
+  const prefix = (subjectCode.match(/^[A-Za-z]+/)?.[0] ?? '').toUpperCase();
+  return programmes.find((p) => p.programme_code.toUpperCase() === prefix)?.programme_code ?? null;
+};
+
 const emptyForm = {
   subject_code: '', subject_name: '', credit_hours: 3,
   programme_codes: [], semester: 1, prerequisite_codes: [],
@@ -84,16 +91,17 @@ export default function Subjects() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.programme_codes.length === 0) {
+    if (selectedProgrammeCodes.length === 0) {
       setError('Select at least one programme.');
       return;
     }
+    const payload = { ...form, programme_codes: selectedProgrammeCodes };
     try {
       if (editingCode) {
-        await api.put(`/admin/subjects/${editingCode}/`, form);
+        await api.put(`/admin/subjects/${editingCode}/`, payload);
         toast.success('Subject updated.');
       } else {
-        await api.post('/admin/subjects/', form);
+        await api.post('/admin/subjects/', payload);
         toast.success('Subject created.');
       }
       setShowModal(false);
@@ -112,6 +120,11 @@ export default function Subjects() {
       toast.error(err.message);
     }
   };
+
+  const homeCode = homeProgrammeCode(form.subject_code, programmes);
+  const selectedProgrammeCodes = homeCode && !form.programme_codes.includes(homeCode)
+    ? [...form.programme_codes, homeCode]
+    : form.programme_codes;
 
   const eligiblePrerequisites = prerequisiteOptions.filter((s) => s.subject_code !== form.subject_code);
 
@@ -241,7 +254,8 @@ export default function Subjects() {
                       <label key={p.programme_code} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'normal' }}>
                         <input
                           type="checkbox"
-                          checked={form.programme_codes.includes(p.programme_code)}
+                          checked={selectedProgrammeCodes.includes(p.programme_code)}
+                          disabled={p.programme_code === homeCode}
                           onChange={(e) => setForm({
                             ...form,
                             programme_codes: e.target.checked
@@ -250,11 +264,15 @@ export default function Subjects() {
                           })}
                         />
                         {p.programme_code} - {p.programme_name}
+                        {p.programme_code === homeCode && (
+                          <span className="badge badge-blue" title="Matches the subject code prefix">Home</span>
+                        )}
                       </label>
                     ))}
                   </div>
                   <small style={{ color: 'var(--gray-400)' }}>
-                    A subject shared across programmes (e.g. faculty-wide core courses) can belong to more than one
+                    A subject shared across programmes (e.g. faculty-wide core courses) can belong to more than one.
+                    It always stays in the programme its code prefix names (e.g. BIT1013 is always in BIT).
                   </small>
                 </div>
                 <div className="grid-2">
@@ -271,7 +289,7 @@ export default function Subjects() {
                         {
                           length: Math.max(
                             9,
-                            ...form.programme_codes.map(
+                            ...selectedProgrammeCodes.map(
                               (code) => programmes.find((p) => p.programme_code === code)?.total_semesters || 9
                             )
                           ),

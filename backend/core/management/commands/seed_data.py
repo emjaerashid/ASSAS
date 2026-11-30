@@ -198,6 +198,8 @@ class Command(BaseCommand):
                 defaults={'subject_name': name, 'credit_hours': credits, 'semester': semester},
             )
             subject.programmes.add(programme)
+            # e.g. BIT-prefixed subjects also belong to the BIT programme.
+            subject.link_home_programme()
             subjects[code] = subject
         self.stdout.write(f'  Subjects: {len(subjects)}')
         return subjects

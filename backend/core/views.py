@@ -278,6 +278,11 @@ SEMESTER_DURATION_MAX_SUBJECTS = {12: 3, 19: 7}
 # to review, rather than blocking the run or force-assigning ineligible
 # subjects.
 SEMESTER_DURATION_MIN_SUBJECTS = {12: 3, 19: 5}
+# Credit-hour ceiling for a semester of this duration, applied on top of the
+# programme/probation cap. A long semester has none of its own.
+SEMESTER_DURATION_MAX_CREDITS = {12: 9}
+# September (09) is the 12-week short semester; January and May run 19 weeks.
+SEMESTER_DURATION_BY_MONTH = {'01': 19, '05': 19, '09': 12}
 
 
 def _flag_underload(result, min_subjects):
@@ -316,12 +321,10 @@ def trigger_assignment(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Default to a long (19-week) semester - max 7 subjects - when the
-    # caller doesn't specify a duration, rather than leaving assignment
-    # uncapped. A long semester's cap always applies unless a short (12-week)
-    # one is explicitly requested.
+    # Without an explicit duration, take it from the semester code (September
+    # is the 12-week short semester) rather than leaving assignment uncapped.
     if duration_weeks is None:
-        duration_weeks = 19
+        duration_weeks = SEMESTER_DURATION_BY_MONTH[semester[4:6]]
     try:
         duration_weeks = int(duration_weeks)
     except (TypeError, ValueError):
@@ -332,6 +335,7 @@ def trigger_assignment(request):
 
     max_subjects = SEMESTER_DURATION_MAX_SUBJECTS[duration_weeks]
     min_subjects = SEMESTER_DURATION_MIN_SUBJECTS[duration_weeks]
+    max_credits = SEMESTER_DURATION_MAX_CREDITS.get(duration_weeks)
 
     if programme_code and not Programme.objects.filter(programme_code=programme_code).exists():
         return Response({'error': 'Programme not found.'}, status=status.HTTP_404_NOT_FOUND)
@@ -371,12 +375,13 @@ def trigger_assignment(request):
         )
 
     if student_id:
-        result = run_assignment_for_student(student, semester, max_subjects=max_subjects)
+        result = run_assignment_for_student(student, semester, max_subjects=max_subjects, max_credits=max_credits)
         _flag_underload(result, min_subjects)
         return Response(result)
     else:
         results = run_assignment_for_all(
             semester, max_subjects=max_subjects, programme_code=programme_code, faculty_code=faculty_code,
+            max_credits=max_credits,
         )
         for result in results:
             _flag_underload(result, min_subjects)

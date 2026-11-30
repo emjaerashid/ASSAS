@@ -143,14 +143,17 @@ class RuleEngine:
       7. Class Capacity Check
     """
 
-    def __init__(self, student: Student, semester: str, max_subjects: int = None):
+    def __init__(self, student: Student, semester: str, max_subjects: int = None, max_credits: int = None):
         self.student = student
         self.semester = semester
         self.programme = student.programme
         self.assigned_subjects = []
         self.assigned_credits = 0
         self.exceptions = []
-        self.credit_cap = student.effective_credit_cap
+        # A short semester's own credit limit (e.g. 9 for 12 weeks) applies on
+        # top of the programme/probation cap, whichever is lower.
+        self.duration_caps_credits = max_credits is not None and max_credits < student.effective_credit_cap
+        self.credit_cap = max_credits if self.duration_caps_credits else student.effective_credit_cap
         self.max_subjects = max_subjects
 
         # Subjects the student already holds this semester (e.g. from an
@@ -240,12 +243,17 @@ class RuleEngine:
 
         # Rule 3 & 5: Credit Limit Check / Probation Cap
         if self.total_credits + subject.credit_hours > self.credit_cap:
-            reason = 'probation_cap' if self.student.status == 'probation' else 'credit_limit_exceeded'
+            if self.duration_caps_credits:
+                reason, limit = 'credit_limit_exceeded', f'this semester duration\'s limit of {self.credit_cap} credits'
+            elif self.student.status == 'probation':
+                reason, limit = 'probation_cap', f'limit of {self.credit_cap} credits'
+            else:
+                reason, limit = 'credit_limit_exceeded', f'limit of {self.credit_cap} credits'
             return {
                 'action': 'flag',
                 'reason': reason,
                 'details': f'Adding {subject.subject_code} ({subject.credit_hours} cr) would exceed '
-                           f'limit of {self.credit_cap} credits. Currently assigned: {self.total_credits} cr.',
+                           f'{limit}. Currently assigned: {self.total_credits} cr.',
             }
 
         # Duration-based Subject Count Limit
@@ -474,10 +482,12 @@ class RuleEngine:
         )
 
 
-def run_assignment_for_student(student: Student, semester: str, max_subjects: int = None):
+def run_assignment_for_student(student: Student, semester: str, max_subjects: int = None, max_credits: int = None):
     existing = Enrolment.objects.filter(student=student, semester=semester)
     if existing.exists():
-        required_codes = RuleEngine(student, semester, max_subjects=max_subjects).required_subject_codes()
+        required_codes = RuleEngine(
+            student, semester, max_subjects=max_subjects, max_credits=max_credits,
+        ).required_subject_codes()
         assigned_codes = set(
             existing.filter(status__in=['assigned', 'in_progress'])
             .values_list('subject__subject_code', flat=True)
@@ -508,11 +518,12 @@ def run_assignment_for_student(student: Student, semester: str, max_subjects: in
         created_at__gte=student.user.date_joined,
     ).delete()
 
-    engine = RuleEngine(student, semester, max_subjects=max_subjects)
+    engine = RuleEngine(student, semester, max_subjects=max_subjects, max_credits=max_credits)
     return engine.run()
 
 
-def run_assignment_for_all(semester: str, max_subjects: int = None, programme_code: str = None, faculty_code: str = None):
+def run_assignment_for_all(semester: str, max_subjects: int = None, programme_code: str = None, faculty_code: str = None,
+                           max_credits: int = None):
     students = Student.objects.filter(status__in=['active', 'probation'])
     if programme_code:
         students = students.filter(programme__programme_code=programme_code)
@@ -520,6 +531,6 @@ def run_assignment_for_all(semester: str, max_subjects: int = None, programme_co
         students = students.filter(programme__faculty__faculty_code=faculty_code)
     results = []
     for student in students:
-        result = run_assignment_for_student(student, semester, max_subjects=max_subjects)
+        result = run_assignment_for_student(student, semester, max_subjects=max_subjects, max_credits=max_credits)
         results.append(result)
     return results

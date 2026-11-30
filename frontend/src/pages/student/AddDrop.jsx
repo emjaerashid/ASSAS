@@ -111,8 +111,11 @@ export default function AddDrop() {
     .reduce((sum, e) => sum + e.subject.credit_hours, 0);
   const activeSubjectCount = enrolments
     .filter((e) => e.semester === activeSemesterCode && ['assigned', 'in_progress'].includes(e.status)).length;
-  const creditCap = profile?.effective_credit_cap;
   const intake = semesterIntake(activeSemesterCode);
+  // A short (12-week) semester has its own lower credit limit on top of the programme/probation cap.
+  const programmeCap = profile?.effective_credit_cap;
+  const semesterCapsCredits = programmeCap != null && intake?.maxCredits != null && intake.maxCredits < programmeCap;
+  const creditCap = semesterCapsCredits ? intake.maxCredits : programmeCap;
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
   const resetForm = () => {
@@ -161,7 +164,9 @@ export default function AddDrop() {
           {creditCap != null && (
             <li>
               You are registered for <strong>{activeCredits} of {creditCap} credit hours</strong>
-              {profile?.status === 'probation' && ' (probation cap)'}
+              {semesterCapsCredits
+                ? ` (${intake.durationWeeks}-week semester limit)`
+                : profile?.status === 'probation' && ' (probation cap)'}
               {' '}— up to <strong>{Math.max(0, creditCap - activeCredits)} more</strong> can be added.
             </li>
           )}

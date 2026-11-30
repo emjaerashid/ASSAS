@@ -4,7 +4,7 @@ import api from '../../utils/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useAuth } from '../../context/AuthContext';
 import SemesterFields from '../../components/SemesterFields';
-import { semesterIntake } from '../../utils/semester';
+import { currentSemesterCode, semesterIntake } from '../../utils/semester';
 
 export default function AddDrop() {
   const { toast, confirm } = useFeedback();
@@ -51,6 +51,30 @@ export default function AddDrop() {
     const pool = active.length ? active : enrolments;
     return pool.reduce((latest, e) => (e.semester > latest ? e.semester : latest), '');
   })();
+
+  // Request history grouped by semester: the current semester first, then
+  // the rest newest to oldest; newest request first within each group.
+  const currentCode = currentSemesterCode();
+  const requestGroups = Object.entries(
+    requests.reduce((groups, r) => {
+      (groups[r.semester] ||= []).push(r);
+      return groups;
+    }, {})
+  )
+    .sort(([a], [b]) => (b === currentCode) - (a === currentCode) || b.localeCompare(a))
+    .map(([semester, items]) => ({
+      semester,
+      items: [...items].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
+    }));
+
+  // Which of the student's own semesters each registration period was: the
+  // periods they've been enrolled in (or requested changes for), oldest
+  // first, so a deferred start or a skipped period doesn't shift the count.
+  const studyPeriods = [...new Set([
+    ...enrolments.map((e) => e.semester),
+    ...requests.map((r) => r.semester),
+  ])].filter(Boolean).sort();
+  const studentSemesterNumber = (code) => studyPeriods.indexOf(code) + 1;
 
   const completedCodes = new Set(
     enrolments.filter((e) => e.status === 'passed').map((e) => e.subject.subject_code)
@@ -273,7 +297,18 @@ export default function AddDrop() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((r) => (
+                {requestGroups.map(({ semester, items }) => [
+                  <tr key={`group-${semester}`} className="table-group-row">
+                    <td colSpan="7">
+                      <span className="table-group-title">Semester {studentSemesterNumber(semester)}</span>
+                      <span className="table-group-code mono">{semester}</span>
+                      {semester === currentCode && <span className="badge badge-blue">Current</span>}
+                      <span className="table-group-count">
+                        {items.length} request{items.length === 1 ? '' : 's'}
+                      </span>
+                    </td>
+                  </tr>,
+                  ...items.map((r) => (
                   <tr key={r.id}>
                     <td>{new Date(r.created_at).toLocaleDateString()}</td>
                     <td>
@@ -303,7 +338,8 @@ export default function AddDrop() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  )),
+                ])}
                 {requests.length === 0 && (
                   <tr><td colSpan="7" className="empty-state">No requests submitted yet</td></tr>
                 )}

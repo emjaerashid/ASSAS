@@ -1039,6 +1039,36 @@ tbody tr.row-highlight {
   100% { background: var(--white); }
 }
 
+/* Section header row inside a table, e.g. one per semester. */
+tbody tr.table-group-row,
+tbody tr.table-group-row:hover {
+  background: var(--gray-50);
+}
+
+tbody tr.table-group-row td {
+  padding: 9px 16px;
+  border-top: 1px solid var(--gray-200);
+}
+
+tbody tr.table-group-row td > * + * {
+  margin-left: 8px;
+}
+
+.table-group-title {
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.table-group-code {
+  font-size: 12px;
+  color: var(--gray-600);
+}
+
+.table-group-count {
+  font-size: 12px;
+  color: var(--gray-500);
+}
+
 tbody td strong {
   color: var(--gray-900);
 }

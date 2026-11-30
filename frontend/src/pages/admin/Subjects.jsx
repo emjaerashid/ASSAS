@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from '../../utils/api';
 import { useFeedback } from '../../context/FeedbackContext';
 
@@ -27,6 +27,10 @@ export default function Subjects() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
   const [prerequisiteOptions, setPrerequisiteOptions] = useState([]);
+  // Subject to scroll to once it's on screen, and the row currently flashing.
+  const [focusCode, setFocusCode] = useState(null);
+  const [highlightCode, setHighlightCode] = useState(null);
+  const highlightTimer = useRef(null);
 
   useEffect(() => {
     api.get('/programmes/')
@@ -53,6 +57,47 @@ export default function Subjects() {
   };
 
   useEffect(fetchSubjects, [programmeFilter, semFilter]);
+
+  // Once the subject we're jumping to is rendered, scroll to it and flash the row.
+  useEffect(() => {
+    if (!focusCode || loading) return;
+    const row = document.getElementById(`subject-row-${focusCode}`);
+    if (!row) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    setHighlightCode(focusCode);
+    setFocusCode(null);
+    clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setHighlightCode(null), 2000);
+  }, [focusCode, loading, subjects]);
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+
+  const goToSubject = async (code) => {
+    if (subjects.some((s) => s.subject_code === code)) {
+      setFocusCode(code);
+      return;
+    }
+    // Not in the current view: switch to a programme that has it, across all semesters.
+    try {
+      const all = await api.get('/subjects/');
+      const target = all.find((s) => s.subject_code === code);
+      if (!target) {
+        toast.error(`Subject ${code} no longer exists.`);
+        return;
+      }
+      const codes = target.programmes.map((p) => p.programme_code);
+      if (codes.length === 0) {
+        toast.error(`Subject ${code} isn't in any programme.`);
+        return;
+      }
+      setFocusCode(code);
+      setSemFilter('');
+      if (!codes.includes(programmeFilter)) setProgrammeFilter(codes[0]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
 
   useEffect(() => {
     if (!showModal || !programmeFilter) {
@@ -176,7 +221,11 @@ export default function Subjects() {
               </thead>
               <tbody>
                 {subjects.map((s) => (
-                  <tr key={s.subject_code}>
+                  <tr
+                    key={s.subject_code}
+                    id={`subject-row-${s.subject_code}`}
+                    className={highlightCode === s.subject_code ? 'row-highlight' : undefined}
+                  >
                     <td><strong>{s.subject_code}</strong></td>
                     <td>{s.subject_name}</td>
                     <td>{s.credit_hours}</td>
@@ -194,9 +243,15 @@ export default function Subjects() {
                       {s.prerequisites.length > 0 ? (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                           {s.prerequisites.map((p) => (
-                            <span key={p.subject_code} className="badge badge-blue" title={p.subject_name}>
+                            <button
+                              type="button"
+                              key={p.subject_code}
+                              className="badge badge-blue badge-link"
+                              title={`Go to ${p.subject_code} - ${p.subject_name}`}
+                              onClick={() => goToSubject(p.subject_code)}
+                            >
                               {p.subject_code}
-                            </span>
+                            </button>
                           ))}
                         </div>
                       ) : (

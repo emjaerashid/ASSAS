@@ -1028,6 +1028,17 @@ tbody tr:hover {
   background: #FDF5F5;
 }
 
+/* The row a prerequisite link just jumped to. */
+tbody tr.row-highlight {
+  animation: row-flash 2s var(--ease);
+}
+
+@keyframes row-flash {
+  /* A light blue a shade deeper than --sky-light (#EAF1FB). */
+  0%, 40% { background: #D9E7F9; }
+  100% { background: var(--white); }
+}
+
 tbody td strong {
   color: var(--gray-900);
 }
@@ -1323,6 +1334,23 @@ input[type='checkbox'] {
   background: var(--sky-light);
   color: var(--sky);
   border-color: var(--sky-border);
+}
+
+/* A badge that is a link, e.g. a prerequisite that jumps to its subject. */
+.badge-link {
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.badge-link.badge-blue:hover {
+  background: var(--sky-border);
+  border-color: var(--sky);
+}
+
+.badge-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(43, 82, 150, 0.25);
 }
 
 .badge-gray {

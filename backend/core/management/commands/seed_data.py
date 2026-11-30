@@ -63,6 +63,16 @@ SUBJECTS = [
     ('BIT4033', 'Elective IV', 3, 9),
 ]
 
+# University-wide requirements (English, MPU compulsory subjects and
+# co-curriculum) that every listed programme takes, not just BCSSE. Keep in
+# step with migration 0015_share_common_subjects_with_bit.
+COMMON_SUBJECTS = [
+    'BEN1013', 'BEN1023', 'BEN2013',
+    'MPU3113', 'MPU3123', 'MPU3133', 'MPU3143', 'MPU3212',
+    'BCS2072',
+]
+COMMON_SUBJECT_PROGRAMMES = ['BIT']
+
 # (subject, prerequisite)
 PREREQUISITES = [
     ('BCS1033', 'BCS1023'), ('BCS1043', 'BCS1023'), ('BIT1043', 'BCS1013'), ('BEN1023', 'BEN1013'),
@@ -201,6 +211,9 @@ class Command(BaseCommand):
             # e.g. BIT-prefixed subjects also belong to the BIT programme.
             subject.link_home_programme()
             subjects[code] = subject
+        common_programmes = Programme.objects.filter(programme_code__in=COMMON_SUBJECT_PROGRAMMES)
+        for code in COMMON_SUBJECTS:
+            subjects[code].programmes.add(*common_programmes)
         self.stdout.write(f'  Subjects: {len(subjects)}')
         return subjects
 

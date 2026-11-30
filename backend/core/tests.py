@@ -822,6 +822,9 @@ class SeedDataCommandTests(TestCase):
         for subject in bit_subjects:
             self.assertTrue(subject.programmes.filter(programme_code='BIT').exists(), subject.subject_code)
             self.assertTrue(subject.programmes.filter(programme_code='BCSSE').exists(), subject.subject_code)
+        bit_codes = set(Subject.objects.filter(programmes='BIT').values_list('subject_code', flat=True))
+        self.assertTrue({'BEN1013', 'BEN1023', 'BEN2013', 'MPU3113', 'MPU3212', 'BCS2072'} <= bit_codes)
+        self.assertNotIn('BCS1013', bit_codes)
         nuru = Student.objects.get(user__student_id='202209020002')
         self.assertGreater(nuru.total_credits_earned, 0)
         self.assertGreater(nuru.cgpa, 0)

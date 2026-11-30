@@ -2166,6 +2166,39 @@ input[type='checkbox'] {
 
 /* ─── Photo thumbnails ─── */
 
+/* Photo and Student ID in Student Management open that student's details. */
+.student-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.student-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.student-link .student-photo {
+  transition: box-shadow 0.12s, transform 0.12s;
+}
+
+.student-link:hover .student-photo {
+  box-shadow: 0 0 0 2px var(--red-border);
+  transform: scale(1.04);
+}
+
+.student-id-link:hover strong {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .student-photo {
   width: 34px;
   height: 34px;

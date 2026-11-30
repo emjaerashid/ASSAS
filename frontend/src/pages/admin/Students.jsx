@@ -234,15 +234,23 @@ export default function Students() {
                 {filteredStudents.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      {s.photo ? (
-                        <img className="student-photo" src={resolveMediaUrl(s.photo)} alt="" />
-                      ) : (
-                        <span className="student-photo student-photo-placeholder">
-                          <span className="material-symbols-outlined">person</span>
-                        </span>
-                      )}
+                      <button type="button" className="student-link" onClick={() => openDetail(s)}
+                        aria-label={`View details for ${s.user.full_name}`} title="View student details">
+                        {s.photo ? (
+                          <img className="student-photo" src={resolveMediaUrl(s.photo)} alt="" />
+                        ) : (
+                          <span className="student-photo student-photo-placeholder">
+                            <span className="material-symbols-outlined">person</span>
+                          </span>
+                        )}
+                      </button>
                     </td>
-                    <td><strong>{s.user.student_id}</strong></td>
+                    <td>
+                      <button type="button" className="student-link student-id-link" onClick={() => openDetail(s)}
+                        title="View student details">
+                        <strong>{s.user.student_id}</strong>
+                      </button>
+                    </td>
                     <td>{s.user.full_name}</td>
                     <td>{s.programme.programme_code}</td>
                     <td>{s.current_semester}</td>
@@ -251,9 +259,6 @@ export default function Students() {
                     <td>{s.cgpa}</td>
                     <td>
                       <div className="btn-group">
-                        <button className="btn btn-secondary btn-sm" onClick={() => openDetail(s)}>
-                          View
-                        </button>
                         <button className="btn btn-secondary btn-sm" onClick={() => openEditModal(s)}>
                           Edit
                         </button>

@@ -30,11 +30,12 @@ export function currentSemesterCode() {
 
 // The intake in a semester code fixes its length: January and May are long
 // semesters (19 weeks), September is short (12 weeks). Subject ranges mirror
-// the backend's SEMESTER_DURATION_MIN/MAX_SUBJECTS maps.
+// the backend's SEMESTER_DURATION_MIN/MAX_SUBJECTS maps; maxCredits mirrors
+// SEMESTER_DURATION_MAX_CREDITS (null: only the programme/probation cap applies).
 export const INTAKES = {
-  1: { label: 'January Semester', durationWeeks: 19, minSubjects: 5, maxSubjects: 7 },
-  2: { label: 'May Semester', durationWeeks: 19, minSubjects: 5, maxSubjects: 7 },
-  3: { label: 'September Semester', durationWeeks: 12, minSubjects: 3, maxSubjects: 3 },
+  1: { label: 'January Semester', durationWeeks: 19, minSubjects: 5, maxSubjects: 7, maxCredits: null },
+  2: { label: 'May Semester', durationWeeks: 19, minSubjects: 5, maxSubjects: 7, maxCredits: null },
+  3: { label: 'September Semester', durationWeeks: 12, minSubjects: 3, maxSubjects: 3, maxCredits: 9 },
 };
 
 export function semesterIntake(code) {

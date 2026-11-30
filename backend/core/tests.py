@@ -284,6 +284,45 @@ class RuleEngineCreditLimitTests(TestCase):
         self.assertEqual(result['exceptions'][0]['reason'], 'subject_limit_exceeded')
 
 
+class ShortSemesterCreditCapTests(TestCase):
+    """A 12-week semester caps students at 9 credit hours on top of the programme cap."""
+
+    def setUp(self):
+        self.programme = make_programme('BCS', max_credits_per_sem=21)
+        self.student = make_student('S810', self.programme)
+        for i in range(4):
+            schedule(make_subject(f'S{i}', 1, programmes=[self.programme]), self.programme, CURRENT_SEM,
+                     start=time(8 + 2 * i, 0), end=time(9 + 2 * i, 0))
+
+    def test_short_semester_assigns_at_most_9_credits(self):
+        result = RuleEngine(self.student, CURRENT_SEM, max_subjects=7, max_credits=9).run()
+        self.assertEqual(result['assigned_credits'], 9)
+        flagged = [e for e in result['exceptions'] if e['reason'] == 'credit_limit_exceeded']
+        self.assertEqual(len(flagged), 1)
+        self.assertIn('limit of 9 credits', flagged[0]['details'])
+
+    def test_lower_probation_cap_still_wins(self):
+        self.programme.probation_credit_cap = 6
+        self.programme.save()
+        self.student.status = 'probation'
+        self.student.save()
+        result = RuleEngine(self.student, CURRENT_SEM, max_credits=9).run()
+        self.assertEqual(result['assigned_credits'], 6)
+        self.assertTrue(all(e['reason'] == 'probation_cap' for e in result['exceptions']))
+
+    def test_assign_endpoint_defaults_september_to_short_semester(self):
+        from datetime import date
+        from unittest import mock
+        from rest_framework.test import APIClient
+        Timetable.objects.update(semester='202609')
+        client = APIClient()
+        client.force_login(make_user('ADM3', role='admin', is_staff=True))
+        with mock.patch('core.views.timezone.localdate', return_value=date(2026, 11, 30)):
+            res = client.post('/api/admin/assign/', {'semester': '202609', 'student_id': 'S810'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()['assigned_credits'], 9)
+
+
 class RuleEngineRepeatSubjectTests(TestCase):
     def setUp(self):
         self.programme = make_programme()
@@ -799,6 +838,38 @@ class SubjectHomeProgrammeTests(TestCase):
         self.assertEqual(self.codes('BENX'), {'BCSSE'})
 
 
+class StudentTimetablesCurrentSemesterTests(TestCase):
+    """Students only see their programme's master timetable for the current semester."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.programme = make_programme('BCSSE')
+        other = make_programme('BIT')
+        self.student = make_student('S700', self.programme)
+        self.client = APIClient()
+        self.client.force_login(self.student.user)
+        for title, semester, programme in [
+            ('Now', '202609', self.programme), ('Earlier', '202605', self.programme),
+            ('Next', '202701', self.programme), ('Other programme', '202609', other),
+        ]:
+            Timetable.objects.create(title=title, semester=semester).programmes.add(programme)
+
+    def test_only_current_semester_timetable_is_listed(self):
+        from datetime import date
+        from unittest import mock
+        with mock.patch('core.views.timezone.localdate', return_value=date(2026, 11, 30)):
+            res = self.client.get('/api/student/timetables/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([t['title'] for t in res.json()], ['Now'])
+
+    def test_current_semester_code_buckets_by_month(self):
+        from datetime import date
+        from core.views import _current_semester_code
+        self.assertEqual(_current_semester_code(date(2026, 4, 30)), '202601')
+        self.assertEqual(_current_semester_code(date(2026, 5, 1)), '202605')
+        self.assertEqual(_current_semester_code(date(2026, 12, 31)), '202609')
+
+
 class SeedDataCommandTests(TestCase):
     """Guards against seed_data drifting from the schema again."""
 
@@ -822,6 +893,9 @@ class SeedDataCommandTests(TestCase):
         for subject in bit_subjects:
             self.assertTrue(subject.programmes.filter(programme_code='BIT').exists(), subject.subject_code)
             self.assertTrue(subject.programmes.filter(programme_code='BCSSE').exists(), subject.subject_code)
+        bit_codes = set(Subject.objects.filter(programmes='BIT').values_list('subject_code', flat=True))
+        self.assertTrue({'BEN1013', 'BEN1023', 'BEN2013', 'MPU3113', 'MPU3212', 'BCS2072'} <= bit_codes)
+        self.assertNotIn('BCS1013', bit_codes)
         nuru = Student.objects.get(user__student_id='202209020002')
         self.assertGreater(nuru.total_credits_earned, 0)
         self.assertGreater(nuru.cgpa, 0)

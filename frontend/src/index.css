@@ -1028,6 +1028,47 @@ tbody tr:hover {
   background: #FDF5F5;
 }
 
+/* The row a prerequisite link just jumped to. */
+tbody tr.row-highlight {
+  animation: row-flash 2s var(--ease);
+}
+
+@keyframes row-flash {
+  /* A light blue a shade deeper than --sky-light (#EAF1FB). */
+  0%, 40% { background: #D9E7F9; }
+  100% { background: var(--white); }
+}
+
+/* Section header row inside a table, e.g. one per semester. */
+tbody tr.table-group-row,
+tbody tr.table-group-row:hover {
+  background: var(--gray-50);
+}
+
+tbody tr.table-group-row td {
+  padding: 9px 16px;
+  border-top: 1px solid var(--gray-200);
+}
+
+tbody tr.table-group-row td > * + * {
+  margin-left: 8px;
+}
+
+.table-group-title {
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.table-group-code {
+  font-size: 12px;
+  color: var(--gray-600);
+}
+
+.table-group-count {
+  font-size: 12px;
+  color: var(--gray-500);
+}
+
 tbody td strong {
   color: var(--gray-900);
 }
@@ -1325,6 +1366,23 @@ input[type='checkbox'] {
   border-color: var(--sky-border);
 }
 
+/* A badge that is a link, e.g. a prerequisite that jumps to its subject. */
+.badge-link {
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.badge-link.badge-blue:hover {
+  background: var(--sky-border);
+  border-color: var(--sky);
+}
+
+.badge-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(43, 82, 150, 0.25);
+}
+
 .badge-gray {
   background: var(--gray-100);
   color: var(--gray-700);
@@ -1355,8 +1413,8 @@ input[type='checkbox'] {
   /* The campus backdrop spans the whole page so the header and footer can
      float over it transparently. */
   background:
-    radial-gradient(ellipse at 75% 20%, rgba(173, 42, 38, 0.45), transparent 60%),
-    linear-gradient(115deg, rgba(38, 20, 36, 0.95) 0%, rgba(92, 20, 22, 0.9) 55%, rgba(116, 26, 26, 0.88) 100%),
+    radial-gradient(ellipse at 75% 20%, rgba(173, 42, 38, 0.35), transparent 60%),
+    linear-gradient(115deg, rgba(38, 20, 36, 0.85) 0%, rgba(92, 20, 22, 0.8) 55%, rgba(116, 26, 26, 0.78) 100%),
     url('/CityU_bg.jpg') center / cover no-repeat;
   background-color: var(--red-deep);
 }
@@ -1471,9 +1529,9 @@ input[type='checkbox'] {
   /* White frosted glass: translucent enough for the campus to show
      through, opaque enough to keep the form text readable. */
   border: 2px solid rgba(255, 255, 255, 0.6);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.66) 100%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
   color: var(--gray-900);
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   animation: rise-in 2.8s var(--ease) 0.22s both;
@@ -2137,6 +2195,39 @@ input[type='checkbox'] {
 }
 
 /* ─── Photo thumbnails ─── */
+
+/* Photo and Student ID in Student Management open that student's details. */
+.student-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.student-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.student-link .student-photo {
+  transition: box-shadow 0.12s, transform 0.12s;
+}
+
+.student-link:hover .student-photo {
+  box-shadow: 0 0 0 2px var(--red-border);
+  transform: scale(1.04);
+}
+
+.student-id-link:hover strong {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 .student-photo {
   width: 34px;

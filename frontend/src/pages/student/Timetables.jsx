@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api, { resolveMediaUrl } from '../../utils/api';
+import { currentSemesterCode } from '../../utils/semester';
 
 const DAY_LABELS = {
   mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
@@ -289,7 +290,7 @@ export default function StudentTimetables() {
     <div>
       <div className="page-header">
         <h1>Timetables</h1>
-        <p>Your personal class schedule and your programme's master timetables</p>
+        <p>Your personal class schedule and your programme's master timetable</p>
       </div>
 
       <div className="card" style={{ marginBottom: '16px' }}>
@@ -313,7 +314,7 @@ export default function StudentTimetables() {
 
       <div className="page-header">
         <h1>Faculty Timetables</h1>
-        <p>View master timetables for your programme</p>
+        <p>Your programme's master timetable for the current semester ({currentSemesterCode()})</p>
       </div>
 
       {loading ? (
@@ -321,7 +322,7 @@ export default function StudentTimetables() {
       ) : timetables.length === 0 ? (
         <div className="card">
           <div className="card-body empty-state">
-            <p>No timetables have been uploaded for your programme yet.</p>
+            <p>No master timetable has been published for your programme this semester yet.</p>
           </div>
         </div>
       ) : (

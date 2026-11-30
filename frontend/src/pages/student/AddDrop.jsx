@@ -4,10 +4,10 @@ import api from '../../utils/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useAuth } from '../../context/AuthContext';
 import SemesterFields from '../../components/SemesterFields';
-import { semesterIntake } from '../../utils/semester';
+import { currentSemesterCode, semesterIntake } from '../../utils/semester';
 
 export default function AddDrop() {
-  const { toast, confirm } = useFeedback();
+  const { toast } = useFeedback();
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -17,8 +17,6 @@ export default function AddDrop() {
   const [form, setForm] = useState({ subject_code: '', action: 'add', reason: '', semester: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [editingId, setEditingId] = useState(null);
-  const [actionLoading, setActionLoading] = useState(null);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const profile = user?.student_profile;
@@ -51,6 +49,30 @@ export default function AddDrop() {
     const pool = active.length ? active : enrolments;
     return pool.reduce((latest, e) => (e.semester > latest ? e.semester : latest), '');
   })();
+
+  // Request history grouped by semester: the current semester first, then
+  // the rest newest to oldest; newest request first within each group.
+  const currentCode = currentSemesterCode();
+  const requestGroups = Object.entries(
+    requests.reduce((groups, r) => {
+      (groups[r.semester] ||= []).push(r);
+      return groups;
+    }, {})
+  )
+    .sort(([a], [b]) => (b === currentCode) - (a === currentCode) || b.localeCompare(a))
+    .map(([semester, items]) => ({
+      semester,
+      items: [...items].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
+    }));
+
+  // Which of the student's own semesters each registration period was: the
+  // periods they've been enrolled in (or requested changes for), oldest
+  // first, so a deferred start or a skipped period doesn't shift the count.
+  const studyPeriods = [...new Set([
+    ...enrolments.map((e) => e.semester),
+    ...requests.map((r) => r.semester),
+  ])].filter(Boolean).sort();
+  const studentSemesterNumber = (code) => studyPeriods.indexOf(code) + 1;
 
   const completedCodes = new Set(
     enrolments.filter((e) => e.status === 'passed').map((e) => e.subject.subject_code)
@@ -89,13 +111,15 @@ export default function AddDrop() {
     .reduce((sum, e) => sum + e.subject.credit_hours, 0);
   const activeSubjectCount = enrolments
     .filter((e) => e.semester === activeSemesterCode && ['assigned', 'in_progress'].includes(e.status)).length;
-  const creditCap = profile?.effective_credit_cap;
   const intake = semesterIntake(activeSemesterCode);
+  // A short (12-week) semester has its own lower credit limit on top of the programme/probation cap.
+  const programmeCap = profile?.effective_credit_cap;
+  const semesterCapsCredits = programmeCap != null && intake?.maxCredits != null && intake.maxCredits < programmeCap;
+  const creditCap = semesterCapsCredits ? intake.maxCredits : programmeCap;
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
   const resetForm = () => {
     setForm({ subject_code: '', action: 'add', reason: '', semester: activeSemesterCode });
-    setEditingId(null);
     setShowForm(false);
   };
 
@@ -105,43 +129,14 @@ export default function AddDrop() {
     setSubmitting(true);
 
     try {
-      if (editingId) {
-        await api.put(`/student/add-drop/${editingId}/`, form);
-        toast.success('Request updated.');
-      } else {
-        await api.post('/student/add-drop/', form);
-        toast.success('Request submitted.');
-      }
+      await api.post('/student/add-drop/', form);
+      toast.success('Request submitted.');
       resetForm();
       fetchData();
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const startEditing = (req) => {
-    setForm({
-      subject_code: req.subject.subject_code,
-      action: req.action,
-      reason: req.reason,
-      semester: req.semester,
-    });
-    setEditingId(req.id);
-    setShowForm(true);
-  };
-
-  const handleWithdraw = async (id) => {
-    if (!(await confirm({ title: 'Withdraw this request?', confirmLabel: 'Withdraw', danger: true }))) return;
-    setActionLoading(id);
-    try {
-      await api.post(`/student/add-drop/${id}/withdraw/`, {});
-      fetchData();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setActionLoading(null);
     }
   };
 
@@ -169,7 +164,9 @@ export default function AddDrop() {
           {creditCap != null && (
             <li>
               You are registered for <strong>{activeCredits} of {creditCap} credit hours</strong>
-              {profile?.status === 'probation' && ' (probation cap)'}
+              {semesterCapsCredits
+                ? ` (${intake.durationWeeks}-week semester limit)`
+                : profile?.status === 'probation' && ' (probation cap)'}
               {' '}— up to <strong>{Math.max(0, creditCap - activeCredits)} more</strong> can be added.
             </li>
           )}
@@ -197,7 +194,7 @@ export default function AddDrop() {
 
       {showForm && (
         <div className="card mb-24">
-          <div className="card-header"><h3>{editingId ? 'Edit Request' : 'Submit Request'}</h3></div>
+          <div className="card-header"><h3>Submit Request</h3></div>
           <div className="card-body">
             <form onSubmit={handleSubmit}>
               {error && <div className="alert alert-error">{error}</div>}
@@ -247,7 +244,7 @@ export default function AddDrop() {
                   placeholder="Explain why you want to add/drop this subject" required />
               </div>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? 'Saving...' : editingId ? 'Save Changes' : 'Submit Request'}
+                {submitting ? 'Saving...' : 'Submit Request'}
               </button>
             </form>
           </div>
@@ -269,11 +266,21 @@ export default function AddDrop() {
                   <th>Reason</th>
                   <th>Status</th>
                   <th>Admin Remarks</th>
-                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {requests.map((r) => (
+                {requestGroups.map(({ semester, items }) => [
+                  <tr key={`group-${semester}`} className="table-group-row">
+                    <td colSpan="6">
+                      <span className="table-group-title">Semester {studentSemesterNumber(semester)}</span>
+                      <span className="table-group-code mono">{semester}</span>
+                      {semester === currentCode && <span className="badge badge-blue">Current</span>}
+                      <span className="table-group-count">
+                        {items.length} request{items.length === 1 ? '' : 's'}
+                      </span>
+                    </td>
+                  </tr>,
+                  ...items.map((r) => (
                   <tr key={r.id}>
                     <td>{new Date(r.created_at).toLocaleDateString()}</td>
                     <td>
@@ -292,20 +299,11 @@ export default function AddDrop() {
                       {r.status === 'rejected' && <span className="badge badge-red">Rejected</span>}
                     </td>
                     <td style={{ fontSize: '13px', color: 'var(--gray-500)' }}>{r.admin_remarks || '—'}</td>
-                    <td>
-                      {r.status === 'pending' && (
-                        <div className="btn-group">
-                          <button className="btn btn-secondary btn-sm" disabled={actionLoading === r.id}
-                            onClick={() => startEditing(r)}>Edit</button>
-                          <button className="btn btn-outline btn-sm" disabled={actionLoading === r.id}
-                            onClick={() => handleWithdraw(r.id)}>Undo</button>
-                        </div>
-                      )}
-                    </td>
                   </tr>
-                ))}
+                  )),
+                ])}
                 {requests.length === 0 && (
-                  <tr><td colSpan="7" className="empty-state">No requests submitted yet</td></tr>
+                  <tr><td colSpan="6" className="empty-state">No requests submitted yet</td></tr>
                 )}
               </tbody>
             </table>

@@ -175,6 +175,7 @@ export default function AssignSubjects() {
                   <p className="form-hint" style={{ marginTop: '-10px', marginBottom: '16px' }}>
                     Code <span className="mono">{semester}</span> · {intake.durationWeeks}-week semester
                     · {intake.minSubjects === intake.maxSubjects ? intake.maxSubjects : `${intake.minSubjects}–${intake.maxSubjects}`} subjects per student
+                    {intake.maxCredits && <> · max {intake.maxCredits} credit hours</>}
                   </p>
                 )}
               </div>

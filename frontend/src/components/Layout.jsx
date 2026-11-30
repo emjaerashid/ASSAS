@@ -363,11 +363,6 @@ export default function Layout() {
               <span className="quick-rail-tip">{r.label}</span>
             </Link>
           ))}
-          <button className="quick-rail-btn" aria-label="Back to top"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <span className="material-symbols-outlined">vertical_align_top</span>
-            <span className="quick-rail-tip">Back to top</span>
-          </button>
         </div>
       </div>
     </div>
